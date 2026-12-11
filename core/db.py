@@ -1029,8 +1029,26 @@ def frozen_monitored_items(hours):
     return set(frozen_until(hours))
 
 
+def _foto_do_banco(item_id, deal):
+    """Se a mini tem foto própria no banco de imagens, ela substitui a foto da loja."""
+    try:
+        from core.banco_imagens import imagem_da_mini
+        url = imagem_da_mini(item_id)
+    except Exception:
+        url = None
+    if url:
+        deal["image"] = url
+
+
+def set_pending_image(product_id, image):
+    with _conn() as conn:
+        return conn.execute("UPDATE posted SET image=? WHERE product_id=? AND status='pending'",
+                            (image, product_id)).rowcount
+
+
 def enqueue_catalog_opportunity(item_id, deal):
     from core.filters import identifies_monitored
+    _foto_do_banco(item_id, deal)
     item = get_monitored_item(item_id)
     if not item or not identifies_monitored(deal, item):
         return False
@@ -1511,6 +1529,7 @@ def pending_coupon_fields(product_id: str) -> dict:
 
 
 def enqueue_coupon_deal(item_id, deal, coupon, note=""):
+    _foto_do_banco(item_id, deal)
     item = get_monitored_item(item_id)
     if not item:
         return False

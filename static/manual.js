@@ -97,3 +97,8 @@ window.open('${location.origin}/manual#importar='+encodeURIComponent(JSON.string
  $('extract-result').innerHTML='<div class="flash">Dados lidos do seu navegador. Confira preço e título antes de enviar.</div>';
  if(!price)$('extract-result').innerHTML='<div class="flash error">Não consegui ler o preço na página da Amazon. Preencha o preço antes de enviar.</div>';
 })();
+
+/* ---- Banco de imagens: trocar a foto do anúncio ---- */
+$('trocar-imagem').onclick=async()=>{const url=await window.bancoImagens.escolher({titulo:$('title').value});if(!url)return;
+ $('image').value=url;$('preview-image').src=url;$('image-link').href=url;resetManualShare();updateCoupon(false);updateMonitorLink()};
+$('image').addEventListener('change',()=>{$('preview-image').src=$('image').value;$('image-link').href=$('image').value;resetManualShare()});

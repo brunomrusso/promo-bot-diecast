@@ -368,6 +368,84 @@ def approval_share():
     return jsonify({"job_id": db.create_job("share_pending", {"product_id": product_id})})
 
 
+@app.get("/imagens")
+@login_required
+def imagens():
+    from core import banco_imagens
+    return render_template("imagens.html", fotos=banco_imagens.listar(request.args.get("q", "")),
+                           minis=db.list_monitored_items(), q=request.args.get("q", ""))
+
+
+@app.get("/banco/<nome>")
+def banco_foto(nome):
+    """Público (sem login): o Telegram e o WhatsApp baixam a foto por este endereço."""
+    from flask import abort, send_from_directory
+    from core import banco_imagens
+    if not banco_imagens.NOME_OK.match(nome):
+        abort(404)
+    resp = send_from_directory(banco_imagens.PASTA, nome, max_age=86400)
+    resp.headers["X-Robots-Tag"] = "noindex"
+    return resp
+
+
+@app.post("/api/imagens")
+@login_required
+def api_imagens_upload():
+    from core import banco_imagens
+    arquivo = request.files.get("foto")
+    if not arquivo:
+        return jsonify({"error": "Escolha uma foto."}), 400
+    mini = request.form.get("mini_id", type=int)
+    try:
+        foto = banco_imagens.salvar(arquivo.read(banco_imagens.MAX_BYTES + 1), request.form.get("tags", ""), mini)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify(foto)
+
+
+@app.post("/api/imagens/<int:img_id>")
+@login_required
+def api_imagens_editar(img_id):
+    from core import banco_imagens
+    data = request.get_json(silent=True) or {}
+    mini = data.get("mini_id")
+    banco_imagens.atualizar(img_id, data.get("tags"),
+                            None if mini is None else (int(mini) if str(mini).isdigit() else 0))
+    return jsonify({"ok": True})
+
+
+@app.post("/api/imagens/<int:img_id>/remover")
+@login_required
+def api_imagens_remover(img_id):
+    from core import banco_imagens
+    return jsonify({"ok": banco_imagens.remover(img_id)})
+
+
+@app.get("/api/imagens/sugestoes")
+@login_required
+def api_imagens_sugestoes():
+    from core import banco_imagens
+    titulo = request.args.get("titulo", "")
+    mini = request.args.get("mini_id", type=int)
+    sugestoes = banco_imagens.sugerir(titulo, mini)
+    ids = {s["id"] for s in sugestoes}
+    recentes = [f for f in banco_imagens.listar() if f["id"] not in ids][:24]
+    return jsonify({"sugestoes": sugestoes, "recentes": recentes})
+
+
+@app.post("/api/approvals/image")
+@login_required
+def api_approvals_image():
+    from core.banco_imagens import arquivo_da_url
+    data = request.get_json(silent=True) or {}
+    image = str(data.get("image") or "")
+    if not arquivo_da_url(image):
+        return jsonify({"error": "Escolha uma foto do banco de imagens."}), 400
+    if not db.set_pending_image(str(data.get("product_id") or ""), image):
+        return jsonify({"error": "Esta oferta não está mais aguardando aprovação."}), 404
+    return jsonify({"ok": True, "image": image})
+
+
 @app.get("/api/approvals/<path:product_id>/image")
 @login_required
 def approval_image(product_id):
@@ -471,7 +549,11 @@ def _product_image(url):
     from io import BytesIO
     import requests
     from flask import send_file
+    from core.banco_imagens import arquivo_da_url
 
+    local = arquivo_da_url(url)
+    if local:  # foto do banco de imagens: lê direto do disco
+        return send_file(local, as_attachment=True, download_name="oferta" + local.suffix)
     try:
         parsed = urlparse(url)
         host = (parsed.hostname or "").lower()

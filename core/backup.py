@@ -89,6 +89,11 @@ def create_backup():
                 for relative in browser_files:
                     if _copy(profile / relative, stage / "browser" / relative):
                         included.append(f"browser/{relative}")
+                banco = Path(__file__).resolve().parent.parent / "banco_imagens"
+                if banco.is_dir():
+                    for foto in sorted(banco.iterdir()):
+                        if foto.is_file() and _copy(foto, stage / "banco_imagens" / foto.name):
+                            included.append(f"banco_imagens/{foto.name}")
                 manifest = {
                     "created_at": started.isoformat(timespec="seconds") + "Z",
                     "database_integrity": integrity,

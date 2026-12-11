@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}Imagens · RUSSO Diecast{% endblock %}
+{% block heading %}Banco de imagens{% endblock %}
+{% block content %}
+<style>.bi-pag-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}.bi-card{display:grid;gap:8px}.bi-card img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:10px}.bi-card .linha{display:flex;gap:8px}.bi-card .linha>*{flex:1}.bi-dicas{margin:0;padding-left:18px;color:#bbb;font-size:.88rem}</style>
+<section class="panel"><small>ADICIONAR FOTOS</small><h2>Enviar do celular ou do computador</h2>
+<p>Use etiquetas com marca, modelo, número e cor (ex.: <b>mini gt skyline r34 1182 branco</b>). São elas que fazem a foto ser sugerida no anúncio certo.</p>
+<div class="form-grid"><label class="wide">Fotos<input type="file" id="up-files" accept="image/*" multiple></label>
+<label class="wide">Etiquetas (valem para todas as fotos deste envio)<input type="text" id="up-tags" placeholder="mini gt skyline r34 1182"></label>
+<label class="wide">Ligar a uma mini monitorada (opcional: as ofertas dela já saem com esta foto)<select id="up-mini"><option value="">—</option>{% for m in minis %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}</select></label>
+<div class="actions wide"><button class="primary" id="up-send">Enviar fotos</button></div><p class="wide muted" id="up-msg" role="status"></p></div>
+<details><summary>Dicas para fotos que chamam atenção</summary><ul class="bi-dicas"><li>Quadrada (1:1), carro em 3/4 de frente, fundo limpo.</li><li>Em Premium e Mini GT, mostre a cartela/blister.</li><li>Use fotos suas; marca d'água pequena com @russo.diecast num canto.</li><li>Foto do iPhone em HEIC: em Ajustes &gt; Câmera &gt; Formatos, escolha "Mais compatível" (JPG).</li></ul></details>
+</section>
+<section class="panel"><div class="panel-head"><div><small>{{ fotos|length }} FOTO(S)</small><h2>Fotos do banco</h2></div>
+<form method="get" class="inline"><input name="q" value="{{ q }}" placeholder="Buscar por etiqueta"><button class="button">Buscar</button></form></div>
+<div class="bi-pag-grade">{% for f in fotos %}<div class="bi-card" data-id="{{ f.id }}"><a href="{{ f.url }}" target="_blank" rel="noopener"><img src="{{ f.url }}" alt="{{ f.tags }}" loading="lazy"></a>
+<input class="f-tags" value="{{ f.tags }}" placeholder="etiquetas">
+<select class="f-mini"><option value="">— sem mini —</option>{% for m in minis %}<option value="{{ m.id }}" {{ 'selected' if f.monitored_item_id == m.id }}>{{ m.name }}</option>{% endfor %}</select>
+<div class="linha"><button class="button f-save">Salvar</button><button class="button f-del">Remover</button></div></div>
+{% else %}<p class="empty">Nenhuma foto{{ ' com essa etiqueta' if q }} ainda.</p>{% endfor %}</div></section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='banco-imagens.js', v='bi-v1') }}"></script>
+<script>
+const msg=t=>document.getElementById('up-msg').textContent=t;
+document.getElementById('up-send').onclick=async()=>{const files=[...document.getElementById('up-files').files];if(!files.length)return msg('Escolha pelo menos uma foto.');
+ const tags=document.getElementById('up-tags').value.trim(),mini=document.getElementById('up-mini').value;if(!tags&&!confirm('Enviar sem etiquetas? Sem elas a foto não é sugerida automaticamente.'))return;
+ let ok=0,erros=[];for(const [k,f] of files.entries()){msg(`Enviando ${k+1} de ${files.length}…`);try{await bancoImagens.enviar(f,tags,mini);ok++}catch(e){erros.push(f.name+': '+e.message)}}
+ msg(`${ok} foto(s) enviada(s).`+(erros.length?' Erros: '+erros.join(' | '):''));if(ok)setTimeout(()=>location.reload(),900)};
+document.querySelectorAll('.bi-card').forEach(c=>{const id=c.dataset.id;
+ c.querySelector('.f-save').onclick=async e=>{const b=e.target;b.disabled=true;try{const r=await fetch('/api/imagens/'+id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tags:c.querySelector('.f-tags').value,mini_id:c.querySelector('.f-mini').value||0})});b.textContent=r.ok?'Salvo ✓':'Erro'}finally{b.disabled=false;setTimeout(()=>b.textContent='Salvar',1500)}};
+ c.querySelector('.f-del').onclick=async()=>{if(!confirm('Remover esta foto do banco? Ofertas já enviadas não mudam.'))return;const r=await fetch('/api/imagens/'+id+'/remover',{method:'POST'});if(r.ok)c.remove()}});
+</script>{% endblock %}

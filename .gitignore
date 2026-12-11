@@ -23,3 +23,6 @@ Claude outputs/
 core/backups/
 *.tgz
 *.log
+
+# fotos do banco de imagens (dados, nunca versionar)
+banco_imagens/
