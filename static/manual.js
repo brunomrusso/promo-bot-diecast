@@ -67,3 +67,31 @@ $('monitor-link').addEventListener('click',async e=>{e.preventDefault();const d=
  try{const r=await fetch('/api/monitored/sugestao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({deal:d})});const g=await r.json();if(!r.ok)throw new Error(g.error);
   location.href='/monitored?'+new URLSearchParams({name:g.name||d.title,search_terms:g.search_terms,required_terms:g.required_terms,max_price:'',observed_price:d.price||'',product_id:d.id,store:d.store,url:d.url,image:d.image||''})}
  catch(_){location.href=$('monitor-link').href}});
+
+/* ---- Amazon pelo seu navegador: o botão dos favoritos abre esta página com os dados do produto ---- */
+// Código do botão "Russo: mandar para o painel". Roda na página do produto da Amazon, no navegador do Bruno.
+const AZ_BOOKMARKLET=`(()=>{const q=s=>document.querySelector(s),txt=e=>(e&&e.textContent||'').trim(),num=s=>{s=String(s||'').replace(/[^0-9,\\.]/g,'');if(s.includes(','))s=s.replace(/\\./g,'').replace(',','.');return parseFloat(s)||0};
+if(!/amazon\\.com\\.br$/.test(location.hostname))return alert('Abra a página de um produto na Amazon.com.br e clique de novo.');
+const m=location.pathname.match(/\\/(?:dp|gp\\/product)\\/([A-Z0-9]{10})/),asin=(m&&m[1])||(q('#ASIN')||{}).value;
+if(!asin)return alert('Não achei o produto nesta página. Abra a página do produto (não a busca).');
+const preco=num(txt(q('#corePriceDisplay_desktop_feature_div .priceToPay .a-offscreen')||q('#corePrice_feature_div .a-offscreen')||q('#apex_desktop .a-price .a-offscreen')||q('.a-price .a-offscreen')));
+const antes=num(txt(q('#corePriceDisplay_desktop_feature_div .basisPrice .a-offscreen')||q('#corePriceDisplay_desktop_feature_div .a-text-price .a-offscreen')||q('.basisPrice .a-offscreen')));
+const img=q('#landingImage'),d={asin,title:txt(q('#productTitle')),price:preco,original_price:antes,image:img?(img.getAttribute('data-old-hires')||img.src):''};
+window.open('${location.origin}/manual#importar='+encodeURIComponent(JSON.stringify(d)),'_blank')})()`;
+(function(){const a=$('az-bookmarklet');if(a)a.href='javascript:'+encodeURIComponent(AZ_BOOKMARKLET);})();
+(function importarDoNavegador(){
+ if(!location.hash.startsWith('#importar='))return;
+ let x;try{x=JSON.parse(decodeURIComponent(location.hash.slice(10)))}catch(_){return}
+ history.replaceState(null,'',location.pathname);
+ const asin=String(x.asin||'');if(!/^[A-Z0-9]{10}$/.test(asin))return;
+ const n=v=>{v=Number(v);return isFinite(v)&&v>0?Math.round(v*100)/100:0};
+ const price=n(x.price),orig=n(x.original_price)>price?n(x.original_price):price;
+ const img=/^https:\/\/(m\.media-amazon\.com|images-[a-z]+\.ssl-images-amazon\.com)\//.test(x.image||'')?x.image:'';
+ const url='https://www.amazon.com.br/dp/'+asin,tag=(typeof AMAZON_TAG==='string'&&AMAZON_TAG)||'';
+ $('source-url').value=url;
+ render({id:'manual-az-'+asin,store:'Amazon',title:String(x.title||'').slice(0,300),price,original_price:orig,
+  discount:orig>price&&price>0?Math.round((1-price/orig)*100):0,image:img,url,
+  affiliate_url:tag?url+'?tag='+encodeURIComponent(tag):'',monetized:!!tag,international:false});
+ $('extract-result').innerHTML='<div class="flash">Dados lidos do seu navegador. Confira preço e título antes de enviar.</div>';
+ if(!price)$('extract-result').innerHTML='<div class="flash error">Não consegui ler o preço na página da Amazon. Preencha o preço antes de enviar.</div>';
+})();

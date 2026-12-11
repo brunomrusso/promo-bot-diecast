@@ -249,7 +249,8 @@ def cancel_publication(item_id):
 @app.route("/manual")
 @login_required
 def manual():
-    return render_template("manual.html", ultimo_cupom=db.get_setting("ultimo_cupom_manual", {}) or {})
+    return render_template("manual.html", ultimo_cupom=db.get_setting("ultimo_cupom_manual", {}) or {},
+                           amazon_tag=config.AMAZON_TAG)
 
 
 def _lembrar_cupom(deal):

@@ -735,6 +735,12 @@ def collect_ml_api(cats, current, page_html=None, api_rank=None, api_prod=None):
                 _avisos.append(f"Navegador do ML barrado ({str(exc)[:80]}); anúncios fora do catálogo ficaram com o preço anterior")
             except PaginaIndisponivel as exc:
                 _avisos.append(f"ML {NOMES[c]}: página não abriu ({exc})")
+            except Cancelled:
+                raise
+            except Exception as exc:  # ex.: proxy sem crédito (ERR_TUNNEL_CONNECTION_FAILED): segue só com a API
+                navegador[0] = False
+                _avisos.append(f"Navegador do ML falhou ({type(exc).__name__}: {str(exc).splitlines()[0][:80]}); "
+                               "anúncios fora do catálogo ficaram com o preço anterior")
         itens = []
         for e in entradas:
             pid, pos = str(e.get("id")), e.get("position")
@@ -927,6 +933,11 @@ def run(publish=False, origem="painel", escopo=None):
     if not config.AMAZON_TAG:
         raise RuntimeError("AMAZON_TAG não configurada no .env")
     esc = norm_escopo(escopo)
+    # Loja desligada em "Lojas habilitadas" no painel também fica fora do ranking do site (não acessa a loja).
+    ativas = set(config.load_enabled_stores())
+    desligadas = [l for l in esc["lojas"] if l not in ativas]
+    if desligadas:
+        esc = dict(esc, lojas=[l for l in esc["lojas"] if l in ativas])
     groups = {(l, c) for l in esc["lojas"] for c in esc["cats"]}
     est_key = "site_ranking_last_duration" + ("" if escopo_label(esc) == "tudo" else ":" + escopo_label(esc))
     state = {"status": "running", "origem": origem, "publicar": publish, "inicio": datetime.now(ZONE).isoformat(timespec="seconds"),
@@ -936,6 +947,8 @@ def run(publish=False, origem="painel", escopo=None):
     _cur.update(state)
     _avisos.clear()
     _pulados.clear()
+    for l in desligadas:
+        _avisos.append(f"{LOJAS.get(l, l)} está desligada em Lojas habilitadas; ficou como estava no site")
     db.set_setting(CANCEL_KEY, None)
     db.set_system_state(STATE_KEY, state)
     try:
@@ -944,8 +957,31 @@ def run(publish=False, origem="painel", escopo=None):
         report = {"novos": [], "removidos": [], "precos": [], "sem_link": []}
         produtos = current
         if groups:
-            ml = _collect_ml_auto(esc["cats"], current) if "mercadolivre" in esc["lojas"] else {}
-            az = collect_az(esc["cats"]) if "amazon" in esc["lojas"] else {}
+            ml = az = {}
+            falhas = []
+            # Uma loja com problema não derruba a rodada: ela fica como estava e o resto é publicado.
+            if "mercadolivre" in esc["lojas"]:
+                try:
+                    ml = _collect_ml_auto(esc["cats"], current)
+                except Cancelled:
+                    raise
+                except Exception as exc:
+                    falhas.append(exc)
+                    groups -= {("mercadolivre", c) for c in esc["cats"]}
+                    _avisos.append(f"Mercado Livre não foi lido nesta rodada ({type(exc).__name__}: "
+                                   f"{str(exc).splitlines()[0][:120]}); o ranking do ML ficou como estava")
+            if "amazon" in esc["lojas"]:
+                try:
+                    az = collect_az(esc["cats"])
+                except Cancelled:
+                    raise
+                except Exception as exc:
+                    falhas.append(exc)
+                    groups -= {("amazon", c) for c in esc["cats"]}
+                    _avisos.append(f"Amazon não foi lida nesta rodada ({type(exc).__name__}: "
+                                   f"{str(exc).splitlines()[0][:120]}); o ranking da Amazon ficou como estava")
+            if falhas and len(falhas) == len(esc["lojas"]):
+                raise falhas[0]  # nenhuma loja foi lida: conta como falha (avisa no Telegram como antes)
             groups -= {("mercadolivre", c) for c in _pulados}  # categorias puladas ficam como estavam
             n_links = [0]
 
