@@ -991,6 +991,14 @@ def run(publish=False, origem="painel", escopo=None):
                 return _new_ml_link(id_ml)
 
             novo, report = assemble(current, ach, ml, az, hoje, link_com_progresso)
+            # Categoria que veio vazia (e tinha produtos) fica como estava; as outras seguem.
+            cn, co = counts(novo), counts(current)
+            for (loja, c) in sorted(groups):
+                k = f"{'az' if loja == 'amazon' else 'ml'}:{c}"
+                if co.get(k, 0) >= 3 and cn.get(k, 0) == 0:
+                    groups.discard((loja, c))
+                    _avisos.append(f"{LOJAS.get(loja, loja)} {NOMES.get(c, c)}: veio vazio nesta rodada; "
+                                   f"mantive os {co[k]} produtos anteriores")
             produtos = amazon_links_do_site(merge_partial(current, novo, groups))
             keep = {(p.get("loja", "mercadolivre"), p.get("id_ml") or p.get("asin")) for p in produtos["produtos"]}
             report["removidos"] = [f"{'Amazon' if p.get('loja') == 'amazon' else 'ML'} {p.get('categoria')}: {p.get('nome', '')[:50]}"
