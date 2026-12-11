@@ -38,6 +38,11 @@
   <div class="rk-foot"><p id="rk-time" class="health-note"></p><button type="button" class="button" id="rk-cancel" hidden>Cancelar</button></div>
 </section>
 
+<section class="panel" id="visibilidade"><small>O QUE APARECE NO SITE</small><h2>Categorias visíveis</h2>
+<p>Desmarque para esconder a categoria do site (os dados continuam no bot). Vale na próxima atualização do site.</p>
+<form method="post" action="{{ url_for('site_visibilidade_save') }}"><div class="store-toggles">{% for c in cats %}<label><input type="checkbox" name="mostrar" value="{{ c }}" {{ '' if c in cats_ocultas else 'checked' }}><span><b>{{ nomes.get(c, c) }}</b></span></label>{% endfor %}</div>
+<p class="muted">Lojas: {% if lojas_ocultas %}{{ lojas_ocultas|map('replace','mercadolivre','Mercado Livre')|map('replace','amazon','Amazon')|join(', ') }} desligada(s) em <a href="{{ url_for('search_settings') }}">Lojas habilitadas</a>, então não aparece(m) no site.{% else %}todas as lojas habilitadas aparecem no site (desligue em <a href="{{ url_for('search_settings') }}">Lojas habilitadas</a>).{% endif %}</p>
+<button class="primary" type="submit">Salvar categorias</button></form></section>
 <section class="panel rk-agenda">
   <div class="rk-scope-head"><div><small>HORÁRIOS AUTOMÁTICOS</small><h2>Agenda do site</h2></div>
     <div class="rk-quick"><button type="button" class="button" id="ag-add">+ Adicionar horário</button><button type="button" class="primary" id="ag-save">Salvar agenda</button></div></div>

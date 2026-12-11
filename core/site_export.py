@@ -167,7 +167,8 @@ def publish(force=False, generate_links=True):
     try:
         app_items, skipped = build_app_items(generate_links)
         current = _fetch_current()
-        merged = merge(current, app_items)
+        from core.site_visibilidade import filtrar_achadinhos
+        merged = filtrar_achadinhos(merge(current, app_items))
         changed = force or _comparable(merged) != _comparable(current) or _consulta_velha(current)
         if changed:
             _upload(json.dumps(merged, ensure_ascii=False, indent=2).encode("utf-8"))

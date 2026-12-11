@@ -636,7 +636,7 @@ def api_monitored_scan(item_id):
 @app.get("/site")
 @login_required
 def site_page():
-    from core import site_ranking
+    from core import site_ranking, site_visibilidade
     state = db.get_system_state()
     rk = state.get(site_ranking.STATE_KEY, {})
     cats = list(site_ranking.CATS)
@@ -644,7 +644,18 @@ def site_page():
                            mode=site_ranking.mode(), agenda=site_ranking.get_agenda(), oque=site_ranking.OQUE, cats=cats, nomes=site_ranking.NOMES,
                            labels=getattr(db, "SITE_LABELS", {}),
                            export=(state.get("site_export") or {}).get("value") or {},
-                           site_url=config.SITE_URL)
+                           site_url=config.SITE_URL, cats_ocultas=sorted(site_visibilidade.categorias_ocultas()),
+                           lojas_ocultas=sorted(site_visibilidade.lojas_ocultas()))
+
+
+@app.post("/site/visibilidade")
+@login_required
+def site_visibilidade_save():
+    from core import site_ranking, site_visibilidade
+    marcadas = set(request.form.getlist("mostrar"))
+    site_visibilidade.salvar_categorias_ocultas([c for c in site_ranking.CATS if c not in marcadas])
+    flash("Categorias salvas. Valem na próxima atualização do site (clique em Atualizar site agora para aplicar já).", "success")
+    return redirect(url_for("site_page", _anchor="visibilidade"))
 
 
 @app.post("/api/site/ranking")

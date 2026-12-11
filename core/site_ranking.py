@@ -917,7 +917,9 @@ def _backup_local(name, data):
 # ---------------- execução ----------------
 
 def _publish_files(current, produtos=None, ach_new=None):
+    from core.site_visibilidade import filtrar_achadinhos, filtrar_produtos
     if produtos is not None:
+        produtos = filtrar_produtos(produtos)
         _backup_local("products.json", current)
         _upload("products.json", produtos)
         if json.dumps(_site_json("products.json"), sort_keys=True) != json.dumps(produtos, sort_keys=True):
@@ -925,7 +927,7 @@ def _publish_files(current, produtos=None, ach_new=None):
     if ach_new is not None:
         fresh = _site_json("achadinhos.json")
         _backup_local("achadinhos.json", fresh)
-        _upload("achadinhos.json", merge_app_items(fresh, ach_new))
+        _upload("achadinhos.json", filtrar_achadinhos(merge_app_items(fresh, ach_new)))
 
 def run(publish=False, origem="painel", escopo=None):
     t0 = time.time()
